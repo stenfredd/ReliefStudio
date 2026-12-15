@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Обратное запекание нормалей</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#14181d;color:#edf0f5;font:15px/1.5 system-ui,sans-serif}
+main{width:min(96vw,150vh,1460px);margin:2vh auto}
+h1{font-size:clamp(21px,3vw,27px);margin:0}
+header,footer,.controls,section>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+p{margin:.25em 0}
+a{color:#90e0cd}
+.controls{margin:1em 0}
+button,select{font:inherit;background:#262d36;color:inherit;padding:.35em .6em;border:1px solid #57616a;border-radius:6px;cursor:pointer}
+button:hover,select:hover{border-color:#90e0cd}
+#views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+section>div{margin-bottom:8px}
+figure{margin:0;position:relative;overflow:hidden;background:#080b0f;border-radius:7px;touch-action:none;cursor:grab}
+figure:active{cursor:grabbing}
+img{display:block;width:100%;height:100%;transform-origin:0 0;pointer-events:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+footer,#info,.score{color:#b4bec6;font-size:14px;font-variant-numeric:tabular-nums}
+footer{margin-top:12px}
+#legend{margin-top:10px}
+i{display:inline-block;width:13px;height:13px;margin:0 5px 0 12px;border-radius:3px}
+@media(max-width:740px){#views{grid-template-columns:1fr}main{width:93vw}}
+</style>
+<main>
+<header><h1>Обратное запекание нормалей</h1><a href="report.json">Отчёт JSON</a></header>
+<p id="info"></p>
+<div class="controls">
+<div><button id="maps">Нормали</button> <button id="errors">Карта ошибок</button></div>
+<label id="edge-control" hidden><input id="edges" type="checkbox" checked> <span id="overlay-name">Изменённые рёбра</span></label>
+<select id="jump" aria-label="Перейти к грани с большой ошибкой"><option value="">Проблемные грани</option></select>
+<div><button id="minus" aria-label="Уменьшить">−</button> <button id="reset">1×</button> <button id="plus" aria-label="Увеличить">+</button></div>
+</div>
+<div id="views"></div>
+<div id="legend" hidden>Угловая ошибка
+<i style="background:#233f69"></i>до 5° <i style="background:#2d9aae"></i>5–10°
+<i style="background:#f7d269"></i>10–20° <i style="background:#eb713e"></i>20–45°
+<i style="background:#d22d63"></i>от 45°</div>
+<footer><span>Колесо меняет масштаб, перетаскивание двигает обе карты. Двойной щелчок сбрасывает вид.</span>
+<span>Чёрный фон обозначает исключённые пиксели.</span></footer>
+</main>
+<script>
+const report=/*summary*/;
+const get=id=>document.getElementById(id);
+const fmt=x=>x.toLocaleString('ru-RU');
+get('info').textContent=report.size.join(' × ')+'   ·   '+fmt(report.triangles)+' треугольников   ·   '+fmt(report.coverage.valid)+' проверенных пикселей';
+const names={target:'Целевая карта', flat:'Нормали граней', smooth:'Сглаженные нормали',
+ 'flat-error':'Ошибка граней','smooth-error':'Ошибка сглаживания'};
+if(report.before){
+ get('info').textContent=report.size.join(' × ')+'   ·   '+fmt(report.before.triangles)+' → '+fmt(report.triangles)+' треугольников   ·   '+fmt(report.coverage.valid)+' общих пикселей';
+ for(const [key,name] of Object.entries(names)){
+  if(key==='target')continue;
+  names['before-'+key]='До · '+name;
+  names[key]='После · '+name;
+ }
+}
+let zoom=1,x=0,y=0;
+const moves=report.edges?.moves;
+const segments=moves??report.edges?.added;
+const overlay=segments?.length>0;
+function drawEdges(){
+ if(!overlay)return;
+ for(const {canvas,select} of views){
+  const scale=devicePixelRatio;
+  const w=canvas.width=Math.round(canvas.clientWidth*scale);
+  const h=canvas.height=Math.round(canvas.clientHeight*scale);
+  if(!get('edges').checked || select.value==='target')continue;
+  const before=select.value.startsWith('before-');
+  const ctx=canvas.getContext('2d');
+  ctx.beginPath();
+  for(const [a,b,c,d] of before&&!moves?report.edges.removed:segments){
+   const u=x+a*zoom,v=y+b*zoom,r=x+c*zoom,s=y+d*zoom;
+   if(Math.max(u,r)<0||Math.min(u,r)>1||Math.max(v,s)<0||Math.min(v,s)>1)continue;
+   ctx.moveTo(u*w,v*h);
+   ctx.lineTo(r*w,s*h);
+   if(moves){
+    const px=(before?u:r)*w,py=(before?v:s)*h;
+    const radius=scale*Math.min(3,zoom/8);
+    ctx.moveTo(px+radius,py);
+    ctx.arc(px,py,radius,0,Math.PI*2);
+   }
+  }
+  ctx.lineWidth=scale*Math.min(3,zoom/6);
+  ctx.strokeStyle='#121519';
+  ctx.stroke();
+  ctx.lineWidth*=.52;
+  ctx.strokeStyle=before?'#fff':'#66ffbb';
+  ctx.stroke();
+ }
+}
+function transform(z=1,u=.5,v=.5) {
+ z=Math.max(1,Math.min(32,z));
+ x=Math.min(0, Math.max(1-z,u-(u-x)*z/zoom));
+ y=Math.min(0, Math.max(1-z,v-(v-y)*z/zoom));
+ zoom=z;
+ get('reset').textContent=fmt(+zoom.toFixed(1))+'×';
+ for(const img of document.images){
+  img.style.transform='translate('+100*x+'%,'+100*y+'%) scale('+zoom+')';
+  img.style.imageRendering=zoom>=4?'pixelated':'auto';
+ }
+ drawEdges();
+}
+const views=[];
+function update(){
+ for(const {select,score,img,link} of views){
+  const key=select.value;
+  img.src=link.href=key+'.png';
+  img.alt=names[key];
+  const data=key.startsWith('before-')?report.before:report;
+  const values=data.angles.all[key.replace('before-','').split('-')[0]+'_deg'];
+  score.textContent=values?'Медиана '+fmt(+values[0].toFixed(2))+'° · P95 '+fmt(+values[1].toFixed(2))+'°':'';
+ }
+ get('legend').hidden=!views.some(view=>view.select.value.endsWith('-error'));
+ drawEdges();
+}
+for(const side of ['Слева','Справа']){
+ const section=document.createElement('section');
+ section.innerHTML='<div><select></select><span class="score"></span><a download>PNG</a></div><figure><img draggable="false"></figure>';
+ get('views').append(section);
+ const select=section.querySelector('select'),figure=section.querySelector('figure');
+ select.setAttribute('aria-label',side);
+ for(const [key,name] of Object.entries(names)) select.add(new Option(name,key));
+ select.onchange=update;
+ const canvas=document.createElement('canvas');
+ if(overlay)figure.append(canvas);
+ views.push({select,canvas,score:section.querySelector('span'),img:section.querySelector('img'),link:section.querySelector('a')});
+ figure.style.aspectRatio=report.size.join('/');
+ figure.onwheel=e=>{
+  e.preventDefault();
+  transform(zoom*(e.deltaY<0?1.25:.8),e.offsetX/figure.clientWidth,e.offsetY/figure.clientHeight);
+ };
+ figure.onpointerdown=e=>figure.setPointerCapture(e.pointerId);
+ figure.onpointermove=e=>{
+  if(!figure.hasPointerCapture(e.pointerId))return;
+  x+=e.movementX/figure.clientWidth;
+  y+=e.movementY/figure.clientHeight;
+  transform(zoom);
+ };
+ figure.ondblclick=()=>get("reset").click();
+}
+function show(a,b){views[0].select.value=a;views[1].select.value=b;update()}
+get('maps').onclick=()=>show(report.before?'before-flat':'target','flat');
+get('errors').onclick=()=>report.before?show('before-flat-error','flat-error'):show('flat-error','smooth-error');
+get('plus').onclick=()=>transform(zoom*2);
+get('minus').onclick=()=>transform(zoom/2);
+get('reset').onclick=()=>{transform();get('jump').value=''};
+const groups=Object.entries(report.hotspots);
+if(overlay){
+ get('edge-control').hidden=false;
+ get('edges').onchange=drawEdges;
+ window.addEventListener('resize',drawEdges);
+ if(moves)get('overlay-name').textContent='Сдвиги вершин';
+ get('info').textContent+='   ·   '+(moves?'Сдвинуто вершин UV — '+fmt(segments.length):fmt(segments.length)+' новых рёбер');
+ const counts=new Map();
+ for(const [a,b,c,d] of segments){
+  const key=Math.floor((a+c)*16)+32*Math.floor((b+d)*16);
+  counts.set(key,(counts.get(key)||0)+1);
+ }
+ const group=document.createElement('optgroup');
+ group.label='Участки с наибольшим числом '+(moves?'сдвигов':'замен');
+ for(const [key,n] of [...counts].sort((a,b)=>b[1]-a[1]).slice(0,8)){
+  const u=(key%32+.5)/32*report.size[0]-.5;
+  const v=(Math.floor(key/32)+.5)/32*report.size[1]-.5;
+  group.append(new Option('Участок '+key+' · '+n+(moves?' сдвигов':' замен'),[u,v].join(',')));
+ }
+ get('jump').append(group);
+}
+if(report.before)groups.unshift(...Object.entries(report.before.hotspots).map(([k,v])=>['before-'+k,v]));
+for(const [key,items] of groups){
+ if(!items.length) continue;
+ const group=document.createElement('optgroup');
+ group.label=names[key]+' · ошибка от 20°';
+ for(const item of items){
+  group.append(new Option('Грань '+item.source_face+' · '+fmt(item.count_ge20)+' пикс.',item.pixel.join(',')));
+ }
+ get('jump').append(group);
+}
+get('jump').disabled=get('jump').options.length===1;
+get('jump').onchange=e=>{
+ if(!e.target.value){transform();return}
+ const [u,v]=e.target.value.split(',').map(Number);
+ zoom=16;
+ x=.5-zoom*(u+.5)/report.size[0];
+ y=.5-zoom*(v+.5)/report.size[1];
+ transform(zoom);
+};
+if(report.before){
+ get('errors').click();
+ if(!get('jump').disabled){
+  get('jump').selectedIndex=1;
+  get('jump').dispatchEvent(new Event('change'));
+  transform(overlay?24:8);
+ }
+}else get('maps').click();
+</script>
+</html>

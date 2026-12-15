@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сравнение рельефа</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#191c20;color:#edeeef;font:16px/1.5 system-ui,sans-serif}
+main{width:min(94vw,78vh,820px);margin:2vh auto}
+h1{font-size:clamp(22px,3vw,30px);margin:0 0 .45em}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+select{font:inherit;background:#272d33;color:inherit;padding:5px;border:1px solid #57616a;border-radius:6px}
+figure{margin:.8em 0;position:relative;aspect-ratio:1;overflow:hidden;border-radius:8px;background:#383838;--x:50%}
+figure img,figure input{position:absolute;inset:0;width:100%;height:100%;margin:0}
+figure input{opacity:0;cursor:ew-resize}
+figure:focus-within{outline:2px solid #94d8c0}
+#left{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+figure::after{content:"";position:absolute;top:0;bottom:0;left:var(--x);border-left:2px solid #94d8c0;pointer-events:none}
+footer{color:#b4bec6;font-size:14px}
+a{color:#94d8c0}
+</style>
+<main>
+<header><h1>Восстановление рельефа</h1>
+<select id="view" aria-label="Ракурс"><option value="body">Вся модель</option><option value="seam">Крупно у шва</option><option value="detail">Фактура при боковом свете</option></select></header>
+<header><select id="mode" aria-label="Изображение слева"><option value="base">Базовая сетка</option><option value="normal">С картой нормалей</option><!-- comparison --><!-- allocation --></select>
+<span>Результат без текстур</span></header>
+<figure>
+<img id="right" src="body-result.png" alt="Рельеф в геометрии">
+<img id="left" src="body-base.png" alt="Исходная поверхность">
+<input aria-label="Положение разделителя" type="range" min="0" max="100" step="0.1" value="50">
+</figure>
+<div id="legend" hidden>По сравнению с обычной сеткой на том же бюджете
+<span style="color:#63e1bc">■ больше</span> · <span style="color:#ff9965">■ меньше</span> · ■ столько же</div>
+<footer><span>Перетаскивайте границу для сравнения</span><a href="result.glb" download>Модель GLB</a><a href="report.json">Отчёт</a><!-- data --></footer>
+</main>
+<script>
+const get=id=>document.getElementById(id);
+function update(){
+ const view=get('view').value;
+ get('legend').hidden=get('mode').value!=='allocation';
+ get('left').alt=get('mode').selectedOptions[0].textContent;
+ get('left').src=view+'-'+get('mode').value+'.png';
+ get('right').src=view+'-result.png';
+}
+get('view').onchange=get('mode').onchange=update;
+const slider=document.querySelector('input');
+slider.oninput=()=>slider.parentElement.style.setProperty('--x',slider.value+'%');
+update();
+slider.oninput();
+</script>
+</html>

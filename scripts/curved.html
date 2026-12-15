@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проверка высоты на цилиндре</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10161c;color:#ecf1f5;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(94vw,1100px);margin:24px auto}
+header,nav,.tools,.legend,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.tools,footer{justify-content:space-between}
+h1,h2,p{margin:0}
+h1{font-size:clamp(22px,3vw,30px);letter-spacing:-.03em}
+h2{font-size:17px}
+p,small,footer,nav{color:#afbdc9}
+a{color:#87e8cd}
+select{max-width:100%;background:#202b35;color:inherit;padding:6px;border:1px solid #42505d;border-radius:6px;font:inherit}
+nav{margin:18px 0}
+nav select{color:#fff;margin-left:6px}
+nav a{margin-left:auto}
+section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+article{min-width:0;display:flex;flex-direction:column}
+article select{display:block;width:100%;margin-bottom:6px;font-size:14px}
+article p{font-size:14px;margin:10px 0}
+.key{display:inline-block;width:11px;height:11px;background:var(--ink);margin-right:7px;border-radius:50%}
+.ref{padding:10px 0;min-height:74px}
+.map{margin-top:auto;position:relative;cursor:crosshair;touch-action:none;overflow:hidden;border-radius:8px;outline:1px solid #334352}
+.map canvas{display:block;width:100%;aspect-ratio:1}
+.mark{position:absolute;background:white;box-shadow:0 0 2px #111;pointer-events:none}
+.legend{margin:12px auto;font-size:13px;color:#bfccd5;justify-content:center}
+.ramp{width:180px;height:8px;border-radius:4px;background:linear-gradient(to right,#4c97ff,#1b2731,#fdad5b)}
+.tools{margin-top:16px}
+.tools select{font-size:14px}
+input[type=range]{accent-color:#7adac3;flex:1;min-width:90px}
+#chart{display:block;width:100%;height:215px;margin:10px 0;border-radius:8px;background:#17212a}
+footer{font-size:13px}
+@media(max-width:720px){body{font-size:13px}section{gap:7px}article select,article p{font-size:11px}h2{font-size:14px}.ref{min-height:66px}.key{width:8px;height:8px;margin-right:4px}nav a{margin:0}}
+</style>
+<main>
+<header><h1>Проверка высоты на цилиндре</h1><a href="results.csv">Все измерения CSV</a></header>
+<p>Развёртка поверхности · 8 192 треугольника · 36 864 контрольные точки</p>
+<nav>
+<label>Рельеф <select id="case"><option value="groove">Канавка</option><option value="ridge">Прожилка</option><option value="crossing" selected>Пересечение</option></select></label>
+<label>Ширина σ <select id="width"><option value="0.006">0,006</option><option value="0.012">0,012</option><option value="0.024">0,024</option></select></label>
+<a id="input" download>Исходный GLB с картой</a>
+</nav>
+<section id="maps"></section>
+<div class="legend"><span>Впадина</span><i class="ramp"></i><span>Выступ</span></div>
+<div class="tools">
+<h2>Сечение</h2>
+<select id="direction" aria-label="Направление сечения"><option value="row">По дуге</option><option value="column">Вдоль оси</option></select>
+<input type="range" min="0" max="191" value="105" id="slice" aria-label="Положение сечения">
+<output id="position"></output>
+<label><input type="checkbox" id="error"> Отклонение от эталона</label>
+</div>
+<canvas id="chart"></canvas>
+<footer><span>Выберите сечение на любой карте. Высота измерена от радиуса цилиндра после вычитания общего смещения.</span></footer>
+</main>
+<script>
+const scenes=/*scenes*/;
+const el=id=>document.getElementById(id);
+const fmt=(x,n=2)=>x.toLocaleString('ru-RU',{minimumFractionDigits:n,maximumFractionDigits:n});
+const labels=['Эталон','Вариант A','Вариант Б'], colors=['#f1f5f9','#ffb062','#60e1bf'];
+const inputs={rgb:'RGB 8 бит',neutral:'RGB с коррекцией XY',exact:'Точные нормали'};
+const modes={face1:'1 проба на грань',face3:'3 пробы на грань',edge2:'2 пробы на ребро',edge4:'4 пробы на ребро',edge8:'8 проб на ребро',face12:'12 проб на грань',auto:'Автовыбор'};
+const size=192;
+const views=labels.map((label,i)=>{
+ const box=document.createElement('article');
+ box.innerHTML='<h2><i class="key"></i>'+label+'</h2><p></p><div class="map"><canvas width="192" height="192"></canvas><div class="mark"></div></div>';
+ box.style.setProperty('--ink',colors[i]);
+ const score=box.querySelector('p'),map=box.querySelector('.map');
+ function menu(items,initial,title){
+  const element=document.createElement('select');
+  element.setAttribute('aria-label',label+' · '+title);
+  for(const [key,value] of Object.entries(items))element.add(new Option(value,key));
+  element.value=initial;
+  element.onchange=update;
+  box.insertBefore(element,score);
+  return element;
+ }
+ const source=i?menu(inputs,'neutral','Источник'):null;
+ const mode=i?menu(modes,i===1?'face3':'auto','Пробы'):null;
+ if(!i){
+  const ref=document.createElement('div');
+  ref.className='ref';
+  ref.textContent='Аналитическая высота. Цвет и масштаб одинаковы для всех трёх карт.';
+  box.insertBefore(ref,score);
+ }
+ function move(e){
+  const r=map.getBoundingClientRect();
+  const t=el('direction').value==='row'?(e.clientY-r.top)/r.height:(e.clientX-r.left)/r.width;
+  el('slice').value=Math.floor(size*t);
+  draw();
+ }
+ map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);move(e)};
+ map.onpointermove=e=>{if(map.hasPointerCapture(e.pointerId))move(e)};
+ el('maps').append(box);
+ return {source,mode,score,mark:map.querySelector('.mark'),ctx:map.querySelector('canvas').getContext('2d')};
+});
+function update(){
+ const key=el('case').value+'-'+el('width').value, data=scenes[key];
+ el('input').href=key+'.glb';
+ const max=data.truth.scale*32767;
+ for(const v of views){
+  const entry=v.source?data[v.source.value+'-'+v.mode.value]:data.truth;
+  const bytes=Uint8Array.from(atob(entry.data),c=>c.charCodeAt(0));
+  const values=new DataView(bytes.buffer);
+  const image=v.ctx.createImageData(size,size);
+  v.samples=new Float64Array(size*size);
+  for(let i=0;i<v.samples.length;i++){
+   const h=v.samples[i]=values.getInt16(2*i,true)*entry.scale;
+   const mix=Math.min(1,Math.abs(h/max)),rgb=h<0?[76,151,255]:[253,173,91];
+   for(let j=0;j<3;j++)image.data[4*i+j]=(1-mix)*[27,39,49][j]+mix*rgb[j];
+   image.data[4*i+3]=255;
+  }
+  v.ctx.putImageData(image,0,0);
+  v.score.textContent=v.source?'RMSE '+fmt(entry.rmse*100)+'%  ·  P95 у детали '+fmt(entry.angle)+'°':'Радиус основания 0,8';
+ }
+ draw();
+}
+function draw(){
+ const row=el('direction').value==='row',cut=+el('slice').value;
+ const ratio=(cut+.5)/size;
+ el('position').value=(row?'y = ':'x = ')+fmt((cut+(row ? .61 : .37))/size,3);
+ const lines=views.map(v=>{
+  v.mark.style.cssText=row?'height:1px;width:100%;left:0;top:'+100*ratio+'%':'width:1px;height:100%;top:0;left:'+100*ratio+'%';
+  return Array.from({length:size},(_,i)=>{
+   const j=row?cut*size+i:i*size+cut;
+   return v.samples[j]-(el('error').checked?views[0].samples[j]:0);
+  });
+ });
+ const chart=el('chart'),ctx=chart.getContext('2d'),d=devicePixelRatio;
+ const w=chart.clientWidth,h=chart.clientHeight;
+ chart.width=w*d;chart.height=h*d;ctx.scale(d,d);
+ const limit=Math.max(1e-6,...lines.flat().map(Math.abs))*1.07;
+ const x=t=>68+t*(w-87),y=t=>14+(1-t/limit)*(h-43)/2;
+ ctx.font='12px system-ui';ctx.fillStyle='#b9c9d6';ctx.textAlign='right';
+ for(const f of [-1,-.5,0,.5,1]){
+  const value=limit*f;
+  ctx.fillText(fmt(value,4),60,y(value)+4);
+  ctx.strokeStyle=f?'#2b3945':'#506271';
+  ctx.beginPath();ctx.moveTo(x(0),y(value));ctx.lineTo(x(1),y(value));ctx.stroke();
+ }
+ ctx.textAlign='center';
+ for(let i=0;i<=4;i++)ctx.fillText(fmt(i/4),x(i/4),h-8);
+ lines.forEach((line,i)=>{
+  ctx.strokeStyle=colors[i];ctx.lineWidth=i?2:3.5;ctx.beginPath();
+  line.forEach((a,k)=>ctx.lineTo(x((k+(row ? .37 : .61))/size),y(a)));
+  ctx.stroke();
+ });
+}
+el('case').onchange=()=>{
+ el('direction').value=el('case').value==='ridge'?'column':'row';
+ update();
+};
+el('width').onchange=update;
+el('slice').oninput=el('direction').onchange=el('error').onchange=draw;
+window.addEventListener('resize',draw);
+update();
+</script>
+</html>

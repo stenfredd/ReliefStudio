@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Рельеф · Сравнение сцен</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--accent:#a9e3ce;--line:#394340;--muted:#a9b5b5}
+body{background:#121718;color:#f1f3f1;font:15px/1.5 system-ui,sans-serif;margin:0 auto;padding:24px;max-width:1250px;font-variant-numeric:tabular-nums}
+header,.flex,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:20px}
+h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:-.03em}h2{font-size:17px}
+p{color:var(--muted);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 338px;gap:24px}
+select,button,a{font:inherit;cursor:pointer;color:inherit;background:#1f2729;border:1px solid var(--line);border-radius:8px;padding:8px 14px;text-decoration:none}
+button[aria-pressed=true],a:first-child{color:#102b21;background:var(--accent);border-color:transparent}
+label{display:flex;align-items:center;gap:7px;min-width:0;color:var(--muted)}select{min-width:0;color:#f1f3f1;max-width:100%}.flex{max-width:100%}
+select:hover,button:hover,a:hover{border-color:var(--accent)}
+figure{--cut:50%;margin:0 auto 15px;position:relative;isolation:isolate;border-radius:12px;overflow:hidden;width:min(100%,78vh);aspect-ratio:1;background:#363636}
+figure img,figure input{position:absolute;width:100%;height:100%;margin:0;inset:0}
+#base{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+figure input{opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:2px solid var(--accent)}
+#divider{position:absolute;left:var(--cut);height:100%;border-left:2px solid var(--accent);pointer-events:none}
+#divider::after{content:"↔";position:absolute;top:50%;transform:translate(-52%,-50%);background:var(--accent);color:#152821;font-size:22px;text-align:center;border-radius:50%;width:36px;height:36px}
+figcaption{display:flex;justify-content:space-between;position:absolute;inset:14px 14px auto;pointer-events:none}
+figcaption span{font-size:13px;border-radius:6px;padding:4px 10px;background:#100f10bc}
+nav{justify-content:center;gap:6px}
+aside{display:grid;gap:18px;align-content:start}
+aside section{padding:18px 0;border-top:1px solid var(--line)}
+table{border-collapse:collapse;font-size:14px;width:100%;text-align:right;margin:10px 0}
+th,td{font-weight:400;padding:7px 4px;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+th{color:var(--muted)}td:last-child{color:var(--accent)}
+aside td{font-size:17px}aside td:first-child{font-size:14px}
+tr+tr{border-top:1px solid #293131}
+dl{display:grid;grid-template-columns:1fr auto;margin:10px 0;gap:7px}dt{color:#bac6c7}dd{margin:0;text-align:right}
+details{margin-top:24px;border-top:1px solid var(--line);padding:17px 0;overflow:auto}
+summary{cursor:pointer;font-size:17px;font-weight:600}
+.worse{color:#ffc795!important}
+#parts td:nth-child(2),#parts th:nth-child(2){text-align:left}
+@media(max-width:850px){body{padding:14px}main{grid-template-columns:1fr}figure{width:100%}button{padding:7px 9px}aside{gap:4px}select{max-width:100%}}
+</style>
+<header><h1>Сравнение рельефа</h1>
+<div class="flex">
+<label>Слева <select id="reference"></select></label>
+<label>Справа <select id="models"></select></label>
+</div></header>
+<main>
+<section>
+<figure id="view">
+<img id="result" alt="Восстановленная поверхность">
+<img id="base" alt="Исходная поверхность">
+<div id="divider"></div>
+<figcaption><span id="left">Исходная сетка</span><span id="right">Результат</span></figcaption>
+<input id="split" type="range" min="0" max="100" value="50" aria-label="Доля левого изображения">
+</figure>
+<nav aria-label="Ракурс">
+<button data-shot="front">Спереди</button>
+<button data-shot="angle">Под углом</button>
+<button data-shot="detail">Крупно</button>
+</nav>
+</section>
+<aside>
+<section>
+<h2>Ошибка направления граней</h2>
+<table><thead><tr><th>Метрика</th><th>Слева</th><th>Справа</th></tr></thead><tbody id="metrics"></tbody></table>
+<p>Угол между нормалью грани и направлением из карты. Чем меньше, тем лучше. У 95% точек ошибка не превышает P95.</p>
+</section>
+<section>
+<h2>Геометрия справа</h2>
+<dl id="counts"></dl>
+<p id="change"></p>
+</section>
+<div class="flex"><a id="download" download>Скачать GLB</a><a id="report">Отчёт JSON</a></div>
+<p>Перетащите границу или используйте стрелки на клавиатуре. Оба изображения отрисованы без текстур при одинаковом освещении.</p>
+</aside>
+</main>
+<details open><summary>Результаты по частям</summary>
+<table id="parts"><thead><tr><th>Узел / сетка / примитив</th><th>Обработка</th><th>Грани справа</th><th>λ справа</th><th>Медиана слева → справа</th><th>P95 слева → справа</th></tr></thead><tbody id="list"></tbody></table>
+</details>
+<script>
+const data = /*data*/;
+const $ = id => document.getElementById(id);
+const fmt = x => x == null ? '—' : x.toLocaleString('ru-RU');
+const deg = x => x == null ? '—' : x.toFixed(3).replace('.', ',') + '°';
+const statusText = {reconstructed:'Восстановлено', fixed_no_map:'Нет карты', fixed_no_tangents:'Нет касательных',fixed_topology:'Проблемная топология', fixed_uv:'Вырожденные UV', excluded_transparent:'Исключён прозрачный слой'};
+const rows = (parent, values) => {
+  const row = parent.insertRow();
+  for(const x of values) row.insertCell().textContent = x;
+  return row;
+};
+const controls = document.querySelectorAll('button[data-shot]');
+const method = m => (m.auto_regularization ? 'Автовыбор λ' : 'λ = '+fmt(m.regularization))+(m.neutral_xy ? ' + XY' : '');
+const labelFor = m => {
+  const name = method(m)+' · '+fmt(m.budget);
+  return data.some(v=>v!==m && v.source===m.source && method(m)===method(v) && v.budget===m.budget)
+    ? name+' · '+m.run : name;
+};
+let shot = 'front';
+function selectModel(){
+  const m = data[$('models').selectedIndex];
+  $('reference').replaceChildren(new Option('Исходная сетка',''));
+  data.forEach((v,i)=>{
+    if(v !== m && v.source === m.source && v.weld === m.weld && v.flip === m.flip
+       && v.parts.length===m.parts.length && v.parts.every((p,k)=>{
+         const q=m.parts[k];
+         return p.node===q.node && p.mesh===q.mesh && p.primitive===q.primitive && p.status===q.status;
+       }))
+      $('reference').add(new Option(labelFor(v),i));
+  });
+  $('reference').disabled = $('reference').options.length===1;
+  show();
+}
+function show(){
+  const m = data[$('models').selectedIndex];
+  const ref = data[$('reference').value];
+  $('left').textContent = ref ? method(ref) : 'Исходная сетка';
+  $('right').textContent = method(m);
+  $('result').src = m.path+'/views/'+shot+'-result.png';
+  $('base').src = (ref || m).path+'/views/'+shot+(ref ? '-result.png' : '-base.png');
+  $('base').alt = $('left').textContent;
+  const previous = (p,i) => ref ? ref.parts[i].angles.result_deg : p.angles.base_deg;
+  for(const b of controls) b.setAttribute('aria-pressed', b.dataset.shot === shot);
+  $('download').href = m.path+'/result.glb';
+  $('download').download = m.run+'.glb';
+  $('report').href = m.path+'/report.json';
+  $('metrics').replaceChildren();
+  rows($('metrics'),['Медиана',deg(ref ? ref.result_median : m.base_median),deg(m.result_median)]);
+  rows($('metrics'),['P95',deg(ref ? ref.result_p95 : m.base_p95),deg(m.result_p95)]);
+  rows($('metrics'),['P95 у швов',deg(ref ? ref.seam_result_p95 : m.seam_base_p95),deg(m.seam_result_p95)]);
+  $('counts').replaceChildren();
+  for(const [key,value] of [
+    ['Треугольников в GLB',fmt(m.total_triangles)],['Восстановлено частей',m.active],['Без смещения',m.fixed],
+    ['Исключено',m.excluded],['Макс. сдвиг',m.max_relative == null ? '—' : (100*m.max_relative).toFixed(2).replace('.',',')+'% диагонали'],
+    ['Пересечений до сдвига',fmt(m.base_intersections)],['Новых пересечений',m.new_intersections ?? 'нет проверки'],
+    ['Ошибок граней',m.bad_faces]
+  ]){
+    const label = document.createElement('dt'), text = document.createElement('dd');
+    label.textContent=key;
+    text.textContent=value;
+    $('counts').append(label,text);
+  }
+  const improved = j => m.parts.filter((p,i)=>p.angles && previous(p,i)[j]>p.angles.result_deg[j]).length;
+  $('change').textContent='Справа медиана ниже у '+improved(0)+' из '+m.active+' частей. P95 ниже у '+improved(1)+' из '+m.active+'.';
+  $('list').replaceChildren();
+  for(const [index,p] of m.parts.entries()){
+    const a = p.angles;
+    const before = a && previous(p,index);
+    const lambdas = p.components ? [...new Set(p.components.map(i=>fmt(m.selected[i])))].join(' / ') : fmt(m.regularization);
+    const pair = i => a ? deg(before[i])+' → '+deg(a.result_deg[i]) : '—';
+    const row = rows($('list'),[[p.node,p.mesh,p.primitive].join(' / '),statusText[p.status] ?? p.status,fmt(p.triangles),a ? lambdas : "—",pair(0),pair(1)]);
+    if(a) for(const i of [0,1]) if(a.result_deg[i]>before[i]) row.cells[i+4].className='worse';
+  }
+}
+for(const m of data) $('models').add(new Option(m.model+' · '+labelFor(m)));
+$('models').onchange=selectModel;
+$('reference').onchange=show;
+for(const b of controls) b.onclick=()=>{shot=b.dataset.shot; show()};
+$('split').oninput=e=>$('view').style.setProperty('--cut',e.target.value+'%');
+selectModel();
+</script>
+</html>

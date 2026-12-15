@@ -1,0 +1,436 @@
+{
+  "414368": {
+    "input_sha256": "c0ab021d5281bc44eb439f23ef95ba6458cbd2851777e96c91d5298d50f4f26f",
+    "versions": {
+      "python": "3.14.10",
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "pillow": "13.0.0",
+      "pygltflib": "1.16.5"
+    },
+    "parameters": {
+      "command": "normals",
+      "input": "models/cacodemon.glb",
+      "mesh": 0,
+      "primitive": 0,
+      "seed": null,
+      "rings": 6,
+      "padding": 2,
+      "out": "runs/ad-pin-414368-2",
+      "level": null,
+      "budget": 414368,
+      "method": "h2",
+      "regularization": 1000.0,
+      "samples": 100000,
+      "guard": "blender",
+      "pin_folds": true,
+      "flip_green": false
+    },
+    "triangles": 414368,
+    "vertices": 207186,
+    "adaptive": {
+      "passes": [
+        25898,
+        65258,
+        164442,
+        414368
+      ],
+      "children_percentiles": [
+        1.0,
+        5.0,
+        10.0,
+        21.0,
+        56.0,
+        64.0
+      ]
+    },
+    "solver": {
+      "fold_vertices": 259,
+      "iterations": 291,
+      "status": 0,
+      "relative_residual": 9.73040354823826e-09,
+      "fixed": 259
+    },
+    "integrity": {
+      "inverted": 0,
+      "collapsed": 0,
+      "problem_faces": []
+    },
+    "angles": {
+      "all": {
+        "count": 100000,
+        "base_deg": [
+          15.176042545097925,
+          42.38241299216661
+        ],
+        "result_deg": [
+          6.597183592163071,
+          21.5602345720531
+        ],
+        "worst_source_face": 6146
+      },
+      "seam_faces": {
+        "count": 11965,
+        "base_deg": [
+          16.72939994025192,
+          53.787791627325234
+        ],
+        "result_deg": [
+          7.187133177576237,
+          32.001729284413294
+        ],
+        "worst_source_face": 6146
+      },
+      "mixed_faces": {
+        "count": 615,
+        "base_deg": [
+          58.46040708761336,
+          133.09203738214666
+        ],
+        "result_deg": [
+          41.596154573103185,
+          133.09205682053414
+        ],
+        "worst_source_face": 6146
+      },
+      "steep": {
+        "count": 521,
+        "base_deg": [
+          26.97847103395415,
+          72.36128293669509
+        ],
+        "result_deg": [
+          9.052170434962806,
+          31.48758728524387
+        ],
+        "worst_source_face": 2825
+      }
+    },
+    "seam_check": {
+      "pairs": 2265,
+      "samples": 9060,
+      "max_gap": 0.0
+    },
+    "glb_bytes": 11822944,
+    "guard": {
+      "bvh": true,
+      "base_intersections": 3630,
+      "initial_inverted": 556,
+      "initial_new_intersections": 3174,
+      "new_intersections": 0,
+      "iterations": 11,
+      "limited_vertices": 11128
+    },
+    "output_sha256": "171b88d795601126742805b0007cbf40bc0f821dd6a8d5f5000bdf5a40602671",
+    "seconds": [
+      7.503939139001886,
+      7.862528372999805,
+      7.671185081002477
+    ],
+    "median_seconds": 7.671185081002477,
+    "peak_rss_kib": [
+      470108,
+      460280,
+      459376
+    ],
+    "reloaded": {
+      "edges": 621552,
+      "boundary": 0,
+      "nonmanifold": 0,
+      "wrong_winding": 0,
+      "components": 1,
+      "positions": 207186,
+      "seam_edges": 6837
+    }
+  },
+  "1100000": {
+    "input_sha256": "c0ab021d5281bc44eb439f23ef95ba6458cbd2851777e96c91d5298d50f4f26f",
+    "versions": {
+      "python": "3.14.10",
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "pillow": "13.0.0",
+      "pygltflib": "1.16.5"
+    },
+    "parameters": {
+      "command": "normals",
+      "input": "models/cacodemon.glb",
+      "mesh": 0,
+      "primitive": 0,
+      "seed": null,
+      "rings": 6,
+      "padding": 2,
+      "out": "runs/ad-pin-1100000-2",
+      "level": null,
+      "budget": 1100000,
+      "method": "h2",
+      "regularization": 1000.0,
+      "samples": 100000,
+      "guard": "blender",
+      "pin_folds": true,
+      "flip_green": false
+    },
+    "triangles": 1100000,
+    "vertices": 550002,
+    "adaptive": {
+      "passes": [
+        25898,
+        103592,
+        227692,
+        500460,
+        1100000
+      ],
+      "children_percentiles": [
+        4.0,
+        12.0,
+        25.0,
+        50.0,
+        156.0,
+        256.0
+      ]
+    },
+    "solver": {
+      "fold_vertices": 662,
+      "iterations": 474,
+      "status": 0,
+      "relative_residual": 9.976801939610765e-09,
+      "fixed": 662
+    },
+    "integrity": {
+      "inverted": 0,
+      "collapsed": 0,
+      "problem_faces": []
+    },
+    "angles": {
+      "all": {
+        "count": 100000,
+        "base_deg": [
+          15.176042545097925,
+          42.38241299216661
+        ],
+        "result_deg": [
+          4.859622155270807,
+          17.030452478145207
+        ],
+        "worst_source_face": 6146
+      },
+      "seam_faces": {
+        "count": 11965,
+        "base_deg": [
+          16.72939994025192,
+          53.787791627325234
+        ],
+        "result_deg": [
+          5.354575410794927,
+          29.796632723213452
+        ],
+        "worst_source_face": 6146
+      },
+      "mixed_faces": {
+        "count": 615,
+        "base_deg": [
+          58.46040708761336,
+          133.09203738214666
+        ],
+        "result_deg": [
+          44.82866891868332,
+          133.09218708032674
+        ],
+        "worst_source_face": 6146
+      },
+      "steep": {
+        "count": 521,
+        "base_deg": [
+          26.97847103395415,
+          72.36128293669509
+        ],
+        "result_deg": [
+          6.6973038326660355,
+          27.46394467977417
+        ],
+        "worst_source_face": 2825
+      }
+    },
+    "seam_check": {
+      "pairs": 2265,
+      "samples": 9060,
+      "max_gap": 0.0
+    },
+    "glb_bytes": 31134172,
+    "guard": {
+      "bvh": true,
+      "base_intersections": 5959,
+      "initial_inverted": 1266,
+      "initial_new_intersections": 7147,
+      "new_intersections": 0,
+      "iterations": 13,
+      "limited_vertices": 22652
+    },
+    "output_sha256": "5aaed7369ec96f83053eb45ce3f5fa8bbbc5a8b9ce147e220355bd8c7410e9fd",
+    "seconds": [
+      18.590149315001327,
+      18.640680301003158,
+      18.807782187999692
+    ],
+    "median_seconds": 18.640680301003158,
+    "peak_rss_kib": [
+      947704,
+      943420,
+      976460
+    ],
+    "reloaded": {
+      "edges": 1650000,
+      "boundary": 0,
+      "nonmanifold": 0,
+      "wrong_winding": 0,
+      "components": 1,
+      "positions": 550002,
+      "seam_edges": 10385
+    }
+  },
+  "1657472": {
+    "input_sha256": "c0ab021d5281bc44eb439f23ef95ba6458cbd2851777e96c91d5298d50f4f26f",
+    "versions": {
+      "python": "3.14.10",
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "pillow": "13.0.0",
+      "pygltflib": "1.16.5"
+    },
+    "parameters": {
+      "command": "normals",
+      "input": "models/cacodemon.glb",
+      "mesh": 0,
+      "primitive": 0,
+      "seed": null,
+      "rings": 6,
+      "padding": 2,
+      "out": "runs/ad-pin-1657472-2",
+      "level": null,
+      "budget": 1657472,
+      "method": "h2",
+      "regularization": 1000.0,
+      "samples": 100000,
+      "guard": "blender",
+      "pin_folds": true,
+      "flip_green": false
+    },
+    "triangles": 1657472,
+    "vertices": 828738,
+    "adaptive": {
+      "passes": [
+        25898,
+        103592,
+        261034,
+        657768,
+        1657472
+      ],
+      "children_percentiles": [
+        4.0,
+        20.0,
+        40.0,
+        82.0,
+        229.0,
+        256.0
+      ]
+    },
+    "solver": {
+      "fold_vertices": 753,
+      "iterations": 603,
+      "status": 0,
+      "relative_residual": 9.681542265916928e-09,
+      "fixed": 753
+    },
+    "integrity": {
+      "inverted": 0,
+      "collapsed": 0,
+      "problem_faces": []
+    },
+    "angles": {
+      "all": {
+        "count": 100000,
+        "base_deg": [
+          15.176042545097925,
+          42.38241299216661
+        ],
+        "result_deg": [
+          4.350001304401371,
+          15.54253584179877
+        ],
+        "worst_source_face": 6146
+      },
+      "seam_faces": {
+        "count": 11965,
+        "base_deg": [
+          16.72939994025192,
+          53.787791627325234
+        ],
+        "result_deg": [
+          4.73011241022575,
+          29.97573856375273
+        ],
+        "worst_source_face": 6146
+      },
+      "mixed_faces": {
+        "count": 615,
+        "base_deg": [
+          58.46040708761336,
+          133.09203738214666
+        ],
+        "result_deg": [
+          42.97848470790914,
+          133.09218708032674
+        ],
+        "worst_source_face": 6146
+      },
+      "steep": {
+        "count": 521,
+        "base_deg": [
+          26.97847103395415,
+          72.36128293669509
+        ],
+        "result_deg": [
+          6.573876092538287,
+          25.36506963469524
+        ],
+        "worst_source_face": 13906
+      }
+    },
+    "seam_check": {
+      "pairs": 2265,
+      "samples": 9060,
+      "max_gap": 0.0
+    },
+    "glb_bytes": 46832868,
+    "guard": {
+      "bvh": true,
+      "base_intersections": 7308,
+      "initial_inverted": 1656,
+      "initial_new_intersections": 9088,
+      "new_intersections": 0,
+      "iterations": 13,
+      "limited_vertices": 29443
+    },
+    "output_sha256": "7609cecb231eb427b2c1184076578c01bd9d053b7bb0d0c6b0198ebbf8460e30",
+    "seconds": [
+      35.99669480400189,
+      39.886184367998794,
+      35.59410560199467
+    ],
+    "median_seconds": 35.99669480400189,
+    "peak_rss_kib": [
+      1351188,
+      1328700,
+      1325024
+    ],
+    "reloaded": {
+      "edges": 2486208,
+      "boundary": 0,
+      "nonmanifold": 0,
+      "wrong_winding": 0,
+      "components": 1,
+      "positions": 828738,
+      "seam_edges": 13181
+    }
+  }
+}

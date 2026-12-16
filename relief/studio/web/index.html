@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Relief Studio</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="pose.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="logo.svg" alt="" />Relief <span>Studio</span></div>
+      <span class="spacer"></span>
+      <button id="help" class="plain" title="Справка" aria-label="Справка"><i data-icon="help"></i></button>
+      <div class="bar"></div>
+      <button id="open" class="secondary"><i data-icon="folder"></i><span>Открыть модель</span></button>
+    </header>
+    <main>
+      <section id="viewport" aria-label="Трёхмерная сцена">
+        <div id="stage"></div>
+        <canvas id="skeleton" hidden></canvas>
+        <div class="switch modes" aria-label="Режим просмотра">
+          <button data-view="source" aria-pressed="true"><i data-icon="cube"></i>Исходная</button>
+          <button data-view="result" disabled><i data-icon="layers"></i>Результат</button>
+          <button data-view="compare" disabled><i data-icon="compare"></i>Сравнить</button>
+          <button data-view="preview" id="preview" hidden><i data-icon="printer"></i>Для печати</button>
+        </div>
+        <div class="tools">
+          <button id="frame" title="Вписать модель (F)" aria-label="Вписать модель">
+            <i data-icon="focus"></i>
+          </button>
+          <button id="wire" title="Показать сетку (W)" aria-label="Показать сетку" aria-pressed="false">
+            <i data-icon="wire"></i>
+          </button>
+          <button
+            id="grid"
+            title="Координатная сетка (G)"
+            aria-label="Координатная сетка"
+            aria-pressed="true"
+          >
+            <i data-icon="grid"></i>
+          </button>
+          <button id="light" title="Изменить освещение (L)" aria-label="Изменить освещение">
+            <i data-icon="sun"></i>
+          </button>
+        </div>
+        <div id="gizmo" aria-hidden="true"><svg viewBox="-48 -48 96 96"></svg></div>
+        <div id="split" hidden>
+          <div
+            id="handle"
+            tabindex="0"
+            role="slider"
+            aria-label="Граница сравнения"
+            aria-valuenow="50"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <i data-icon="compare"></i>
+          </div>
+        </div>
+        <div id="sides" hidden><span>Исходная</span><span>Результат</span></div>
+        <div id="hint">
+          <span><i data-icon="mouse"></i>Вращение</span
+          ><span><i data-icon="move"></i>Правая кнопка — сдвиг</span
+          ><span><i data-icon="zoom"></i>Колесо — масштаб</span>
+        </div>
+        <div id="empty" hidden>
+          <i data-icon="cube"></i><strong>Перетащите 3D-модель сюда</strong>
+          <p>GLB, glTF, FBX, OBJ, PLY или STL</p>
+          <button class="secondary" id="sample">Открыть пример</button>
+        </div>
+        <div id="warning" hidden></div>
+        <div id="toast" role="status" hidden></div>
+      </section>
+      <aside>
+        <nav class="switch" id="workspace" aria-label="Инструменты">
+          <button data-tab="relief" aria-pressed="true"><i data-icon="layers"></i>Рельеф</button>
+          <button data-tab="pose" disabled><i data-icon="bone"></i>Поза</button>
+          <button data-tab="export"><i data-icon="download"></i>Экспорт</button>
+        </nav>
+        <div class="scroll">
+          <div id="reliefPanel">
+            <section>
+              <div class="heading">
+                <h2>Исходные файлы</h2>
+                <button class="text" id="demo" title="Загрузить пример"><i data-icon="box"></i>Пример</button>
+              </div>
+              <div class="label">3D-модель</div>
+              <div class="file" id="modelCard">
+                <button class="filemain" id="modelPick" title="Открыть GLB, glTF, FBX, OBJ, PLY или STL">
+                  <span class="thumb cube"><i data-icon="cube"></i></span>
+                  <span class="caption"
+                    ><strong id="modelName">Открыть модель</strong
+                    ><small id="modelInfo">GLB, glTF, FBX, OBJ, PLY, STL</small></span
+                  ><i data-icon="swap"></i>
+                </button>
+                <button id="removeModel" class="remove" title="Убрать модель" aria-label="Убрать модель">
+                  <i data-icon="close"></i>
+                </button>
+              </div>
+              <button id="fbxSettings" class="text" hidden>
+                <i data-icon="sliders"></i>Части и ориентация FBX
+              </button>
+              <div class="label">Карта нормалей</div>
+              <div class="file" id="mapCard">
+                <button class="filemain" id="mapPick" title="Загрузить изображение">
+                  <span class="thumb texture"
+                    ><i data-icon="image"></i><img id="thumbnail" hidden alt=""
+                  /></span>
+                  <span class="caption"
+                    ><strong id="mapName">Открыть карту</strong
+                    ><small id="mapInfo">PNG, JPG, TGA, WebP</small></span
+                  ><i data-icon="swap"></i>
+                </button>
+                <button
+                  id="removeMap"
+                  class="remove"
+                  title="Убрать внешнюю карту"
+                  aria-label="Убрать внешнюю карту"
+                >
+                  <i data-icon="close"></i>
+                </button>
+              </div>
+              <label id="scope" hidden>Применить к<select id="target"></select></label>
+              <p class="muted" id="filehint">Файлы можно перетащить в окно</p>
+              <button id="poseLink" class="text" hidden><i data-icon="bone"></i><span></span> →</button>
+            </section>
+            <section>
+              <div class="heading">
+                <h2>Настройки рельефа</h2>
+                <button class="plain" title="Сбросить настройки" id="reset" aria-label="Сбросить настройки">
+                  <i data-icon="reset"></i>
+                </button>
+              </div>
+              <div class="label">Детализация</div>
+              <div class="switch quality">
+                <button data-quality="0">Быстро</button
+                ><button data-quality="1" aria-pressed="true">Баланс</button
+                ><button data-quality="2">Детально</button>
+              </div>
+              <label class="line" for="budget">Треугольники <output id="budgetText"></output></label>
+              <input id="budget" type="range" min="0" max="1000" value="500" />
+              <label class="line" for="strength"
+                >Интенсивность <output id="strengthText">100 %</output></label
+              >
+              <input id="strength" type="range" min="1" max="200" value="100" />
+              <label class="format"
+                >Формат карты<select id="format">
+                  <option value="gl">OpenGL (+Y)</option>
+                  <option value="dx">DirectX (−Y)</option>
+                </select></label
+              >
+            </section>
+            <section class="more">
+              <details id="more">
+                <summary><i data-icon="sliders"></i>Дополнительно<i data-icon="down"></i></summary>
+                <label id="rowsControl" hidden
+                  ><input id="flipRows" type="checkbox" />Отразить внешнюю карту по вертикали</label
+                >
+                <label><input id="guard" type="checkbox" />Проверить пересечения в Blender</label>
+                <label><input id="auto" type="checkbox" />Автоподбор регуляризации</label>
+                <label><input id="neutral" type="checkbox" />Коррекция нейтрального цвета</label>
+                <label><input id="xyz" type="checkbox" />Уточнить форму по трём осям</label>
+                <label><input id="weld" type="checkbox" />Соединить близкие границы</label>
+                <p class="muted">
+                  Допуск соединения — 0,0001% диагонали. Используйте только для частей общей поверхности.
+                </p>
+              </details>
+            </section>
+          </div>
+          <div id="posePanel" hidden>
+            <section>
+              <div class="heading">
+                <h2>Скелет <small id="boneCount"></small></h2>
+                <button class="text" id="showBones" aria-pressed="true">Скрыть кости</button>
+              </div>
+              <input id="boneSearch" type="search" placeholder="Поиск кости" aria-label="Поиск кости" />
+              <div id="boneList" aria-label="Иерархия костей"></div>
+              <label class="tick"><input id="allBones" type="checkbox" />Показать служебные кости</label>
+            </section>
+            <section>
+              <div class="heading">
+                <h2 id="jointName">Кость</h2>
+                <button id="resetJoint" class="text" title="Сбросить выбранную кость">
+                  <i data-icon="reset"></i>Сбросить
+                </button>
+              </div>
+              <div id="angles"></div>
+              <p class="muted">Углы в градусах. Выберите сустав на модели и потяните за цветное кольцо.</p>
+              <label class="tick"><input id="ik" type="checkbox" />Тянуть за сустав (IK)</label>
+              <p class="muted" id="ikHint" hidden>
+                Тяните за точку сустава. Две родительские кости повернутся вслед за ней. Ограничения суставов
+                не учитываются.
+              </p>
+            </section>
+            <section>
+              <div class="poseButtons">
+                <button id="undo" class="secondary" title="Ctrl+Z">↶ Отменить</button
+                ><button id="redo" class="secondary" title="Ctrl+Y">↷ Повторить</button>
+              </div>
+              <div class="poseButtons">
+                <button id="storePose" class="secondary">Сохранить позу</button
+                ><button id="readPose" class="secondary">Открыть позу</button>
+              </div>
+              <input type="file" id="poseInput" accept=".json" hidden />
+              <button id="resetPose" class="text"><i data-icon="reset"></i>Вернуть исходную позу</button>
+            </section>
+          </div>
+          <div id="exportPanel" hidden>
+            <section>
+              <div class="heading"><h2>Экспорт модели</h2></div>
+              <label class="printInput"
+                >Геометрия<select id="exportMesh">
+                  <option value="source">Исходная</option>
+                  <option value="result">С рельефом</option>
+                </select></label
+              >
+              <label class="printInput"
+                >Формат файла<select id="exportFormat">
+                  <optgroup label="3D-модель">
+                    <option value="glb">GLB</option>
+                    <option value="fbx">FBX</option>
+                    <option value="obj">OBJ</option>
+                    <option value="gltf">glTF</option>
+                    <option value="ply">PLY</option>
+                  </optgroup>
+                  <optgroup label="Для печати">
+                    <option value="stl">STL</option>
+                    <option value="3mf">3MF</option>
+                  </optgroup>
+                </select></label
+              >
+              <p class="muted" id="exportHint"></p>
+              <p class="muted">Поза фиксируется в геометрии. Скелет, анимация и текстуры в файл не входят.</p>
+            </section>
+            <section id="printSettings" hidden>
+              <h2>Настройки печати</h2>
+              <label class="printInput"
+                >Высота, мм<input
+                  type="number"
+                  id="heightMM"
+                  required
+                  min="1"
+                  max="3000"
+                  step="any"
+                  value="120"
+              /></label>
+              <label class="tick"><input id="remesh" type="checkbox" />Объединить объёмы в Blender</label>
+              <p class="muted">
+                Воксельная перестройка может закрыть отверстия и убрать внутренние пересечения. Тонкие детали
+                могут исчезнуть.
+              </p>
+              <label class="tick"
+                ><input id="intersections" type="checkbox" />Проверить пересечения в Blender</label
+              >
+              <p class="muted" id="printHint"></p>
+            </section>
+            <section id="printSummary" hidden>
+              <h2>Проверка файла</h2>
+              <div id="printStats"></div>
+              <p class="muted" id="printWarning"></p>
+            </section>
+          </div>
+        </div>
+        <div class="actions">
+          <div id="notice" role="status" hidden></div>
+          <div id="progress" hidden>
+            <div class="line"><span id="phase"></span><span id="time"></span></div>
+            <div class="track"></div>
+          </div>
+          <button class="primary" id="build" disabled>
+            <i data-icon="layers"></i><span>Восстановить рельеф</span>
+          </button>
+          <button class="primary" id="confirmExport" hidden>
+            <i data-icon="download"></i>Экспортировать
+          </button>
+          <button class="secondary" id="cancel" hidden>Остановить</button>
+        </div>
+      </aside>
+    </main>
+    <footer>
+      <span id="status"><b></b><span id="state">Загрузка</span></span>
+      <div class="bar"></div>
+      <span id="stats"></span>
+    </footer>
+    <input
+      type="file"
+      id="modelInput"
+      multiple
+      accept=".glb,.gltf,.bin,.obj,.fbx,.ply,.stl,.png,.jpg,.jpeg,.webp,.tga,.tif,.tiff,.bmp"
+      hidden
+    />
+    <input type="file" id="mapInput" accept=".jpg,.jpeg,.png,.tga,.webp,.tif,.tiff,.bmp" hidden />
+    <div id="drop" hidden>
+      <i data-icon="upload"></i>Отпустите файлы для загрузки<small
+        >3D-модель и карту можно добавить вместе</small
+      >
+    </div>
+    <dialog id="fbxDialog" aria-labelledby="fbxTitle">
+      <div class="heading">
+        <h2 id="fbxTitle">Импорт FBX</h2>
+        <button class="plain" id="closeFbx" aria-label="Закрыть"><i data-icon="close"></i></button>
+      </div>
+      <label class="printInput"
+        >Вертикальная ось<select id="fbxUp">
+          <option value="Y">Y · по умолчанию</option>
+          <option value="Z">Z</option>
+          <option value="X">X</option>
+          <option value="-Y">−Y</option>
+          <option value="-Z">−Z</option>
+          <option value="-X">−X</option>
+        </select></label
+      >
+      <p class="muted">Если персонаж лежит, попробуйте Z. Оставьте только нужные части модели.</p>
+      <div id="fbxParts"></div>
+      <p class="muted" id="fbxWarning">
+        Изменения сбросят результат и настройки рельефа. Если состав скелета изменится, позу придётся
+        настроить заново.
+      </p>
+      <button class="primary" id="applyFbx">Применить</button>
+    </dialog>
+    <dialog id="guide">
+      <div class="heading">
+        <h2>Как восстановить рельеф</h2>
+        <button class="plain" id="closeHelp" aria-label="Закрыть"><i data-icon="close"></i></button>
+      </div>
+      <ol>
+        <li>
+          Перетащите <strong>GLB, glTF, OBJ, FBX, PLY или STL</strong>. Для glTF добавьте связанные BIN и
+          изображения вместе с моделью. Для FBX, PLY и STL нужен Blender. В FBX можно выбрать части и
+          вертикальную ось. Без UV доступны просмотр, экспорт и печать.
+        </li>
+        <li>
+          Для рельефа нужны UV и карта нормалей. Встроенные карты загрузятся автоматически. При добавлении
+          похожей внешней карты программа подберёт часть и ориентацию по встроенной. Проверьте выбор в поле
+          «Применить к». Формат DirectX меняет знак зелёного канала. Отражение по вертикали в дополнительных
+          настройках меняет порядок строк.
+        </li>
+        <li>
+          Режим «Детально» уточняет форму по трём осям и проверяет пересечения, если установлен Blender. Для
+          быстрой пробы выберите «Баланс». Интенсивность меняет наклон рельефа.
+        </li>
+        <li>
+          Нажмите «Восстановить рельеф», затем «Сравнить». Сдвигайте границу за круглую ручку. Откройте
+          вкладку «Экспорт», выберите геометрию и формат файла. Нажмите «Экспортировать».
+        </li>
+        <li>
+          Для GLB, glTF или FBX со скелетом откройте «Поза». Выберите кость и вращайте её кольцами или
+          ползунками. Поза применяется к обеим сеткам. Изменения можно отменить через Ctrl+Z и сохранить в
+          JSON.
+        </li>
+        <li>
+          Для STL и 3MF задайте высоту в миллиметрах. После экспорта проверьте отчёт о сетке и откройте файл в
+          слайсере.
+        </li>
+      </ol>
+      <p>
+        Результат — статическая геометрия. Текстуры, анимация и скелет не переносятся. Прозрачные слои без
+        карты пропускаются.
+      </p>
+      <p>F — вписать, W — сетка модели, G — сетка пола, L — свет.</p>
+    </dialog>
+  </body>
+</html>

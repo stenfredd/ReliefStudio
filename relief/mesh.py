@@ -227,3 +227,12 @@ def prepare(src, top, ids, level):
         mesh = mesh.split()
     mesh.n = unit(mesh.n)
     return mesh
+
+
+def smooth_normals(pos, faces):
+    vectors = cross_faces(pos, faces)
+    total = np.zeros_like(pos)
+    for k in range(3):
+        np.add.at(total, faces[:, k], vectors)
+    total[norm(total) < 1e-14] = (0, 1, 0)
+    return unit(total)

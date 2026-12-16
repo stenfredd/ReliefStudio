@@ -1,0 +1,163 @@
+#workspace {
+  margin: 14px var(--pad) 0;
+  flex: none;
+}
+#workspace button {
+  flex: 1;
+  padding: 0 6px;
+  gap: 6px;
+}
+#workspace button[aria-pressed='true'] {
+  background: #29443f;
+  color: #89edce;
+}
+#workspace svg {
+  width: 16px;
+}
+#poseLink {
+  margin-top: 7px;
+  max-width: 100%;
+}
+#skeleton {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#boneCount {
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 12px;
+}
+#posePanel section,
+#exportPanel section {
+  padding-block: 16px;
+}
+#posePanel .heading {
+  margin-bottom: 10px;
+}
+#jointName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#resetJoint {
+  flex: none;
+  margin-left: 10px;
+}
+#boneSearch,
+.angle input[type='number'],
+#heightMM {
+  background: #14171c;
+  border: 1px solid #3c424d;
+  color: var(--ink);
+  font: inherit;
+  border-radius: 7px;
+  padding: 8px 10px;
+  width: 100%;
+  min-width: 0;
+}
+#boneList {
+  height: clamp(124px, 20vh, 260px);
+  overflow: auto;
+  margin-top: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #454c57 transparent;
+  border: 1px solid #333943;
+  border-radius: 8px;
+  background: #191c22;
+}
+#boneList button {
+  width: 100%;
+  height: 28px;
+  display: block;
+  text-align: left;
+  color: #c1c8d1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  border-radius: 4px;
+  padding-right: 6px;
+}
+#boneList button::before {
+  content: '○';
+  color: #818fa3;
+  margin-right: 8px;
+}
+#boneList button.edited::before {
+  content: '●';
+  color: var(--accent);
+}
+#boneList button[aria-pressed='true'] {
+  background: #29443f;
+  color: #9af7df;
+}
+#boneList button[aria-pressed='true']::before {
+  color: var(--accent);
+}
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 12px 0 2px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.angle {
+  display: grid;
+  grid-template-columns: 14px 1fr 73px;
+  align-items: center;
+  gap: 10px;
+  color: var(--axis);
+  font-weight: 650;
+  margin-top: 7px;
+}
+.angle input[type='range'] {
+  margin: 0;
+  min-width: 0;
+  --accent: var(--axis);
+}
+.angle input[type='number'] {
+  padding: 5px 6px;
+  color: #e3e7ed;
+  font-weight: 450;
+  text-align: right;
+}
+.poseButtons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+.poseButtons button {
+  padding: 0 5px;
+  font-size: 12px;
+}
+.printInput {
+  display: grid;
+  gap: 7px;
+  margin: 11px 0 2px;
+}
+#printStats {
+  margin-top: 10px;
+}
+#printStats div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  line-height: 2;
+  color: #b9c3cf;
+}
+#printStats strong {
+  font-weight: 550;
+  color: var(--ink);
+}
+#printStats .issue,
+#printWarning.issue {
+  color: #ffb093;
+}
+#poseLink:hover,
+.text:hover {
+  color: #b8ffec;
+}

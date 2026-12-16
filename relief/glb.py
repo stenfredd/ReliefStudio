@@ -9,14 +9,14 @@ import pygltflib as gl
 from PIL import Image
 
 DTYPES = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
-WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
 
 @dataclass
 class Source:
     pos: np.ndarray
     normal: np.ndarray
-    uv: np.ndarray
+    uv: np.ndarray | None
     faces: np.ndarray
     tangent: np.ndarray | None = None
     skin: tuple = ()
@@ -73,7 +73,15 @@ def load(path, mesh=0, primitive=0):
     return read_primitive(document(path), mesh, primitive)
 
 
-def read_primitive(doc, mesh, primitive, images=None, *, allow_missing_uv=False):
+def read_primitive(
+    doc,
+    mesh,
+    primitive,
+    images=None,
+    *,
+    allow_missing_uv=False,
+    allow_missing_normal=False,
+):
     if mesh < 0 or primitive < 0:
         raise ValueError("Negative mesh or primitive")
     p = doc.meshes[mesh].primitives[primitive]
@@ -108,13 +116,20 @@ def read_primitive(doc, mesh, primitive, images=None, *, allow_missing_uv=False)
         for k, v in vars(p.attributes).items()
         if v is not None and k.startswith(("JOINTS_", "WEIGHTS_"))
     )
+    faces = idx.astype(np.int64).reshape(-1, 3)
+    if allow_missing_normal and p.attributes.NORMAL is None:
+        from .mesh import smooth_normals
+
+        normal = smooth_normals(pos, faces)
+    else:
+        normal = attr("NORMAL")
     src = Source(
         pos,
-        attr("NORMAL"),
+        normal,
         np.zeros((len(pos), 2))
         if allow_missing_uv and p.attributes.TEXCOORD_0 is None
         else attr("TEXCOORD_0"),
-        idx.astype(np.int64).reshape(-1, 3),
+        faces,
         attr("TANGENT") if p.attributes.TANGENT is not None else None,
         skin,
     )
@@ -211,7 +226,7 @@ def save_parts(path, parts):
         attrs = gl.Attributes(
             POSITION=add(src.pos, "VEC3", position=True),
             NORMAL=add(src.normal, "VEC3"),
-            TEXCOORD_0=add(src.uv, "VEC2"),
+            TEXCOORD_0=add(src.uv, "VEC2") if src.uv is not None else None,
         )
         if src.tangent is not None:
             attrs.TANGENT = add(src.tangent, "VEC4")

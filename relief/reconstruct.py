@@ -156,7 +156,7 @@ def print_summary(folder, report):
     print(f"Подробный отчёт в {folder / 'report.json'}", file=sys.stderr)
 
 
-def run(args):
+def run(args, progress=None, export_extra=None):
     if args.out.exists():
         raise ValueError(f"Output already exists: {args.out}")
     if not args.auto_regularization and args.regularization is None:
@@ -171,6 +171,8 @@ def run(args):
     if not 0 <= args.pin_angle <= 90:
         raise ValueError("--pin-angle must be between 0 and 90 degrees")
     start = time.perf_counter()
+    if progress:
+        progress("Чтение модели")
     scene = Scene(args.input, args.weld, args.neutral_xy, args.flip_green)
     base = scene.base
     ids = np.arange(len(base.f))
@@ -188,7 +190,11 @@ def run(args):
         "source_topology": scene.top.report["geometric"],
         "diagonal": scene.length,
     }
+    if progress:
+        progress("Деление сетки")
     mesh, part, r["adaptive"] = refine(base, args.budget, scene.sample)
+    if progress:
+        progress("Уточнение рёбер")
     mesh, part, r["creases"] = align(mesh, part, scene.sample, args.crease_angle)
     mesh, part, r["snap"] = snap(base, mesh, part, scene.sample, args.snap_angle)
     mesh = scene.directions(mesh, part)
@@ -199,6 +205,8 @@ def run(args):
     def sampler(index, weights):
         return scene.sample(index, weights, corrected=True)
 
+    if progress:
+        progress("Анализ карты нормалей")
     modes = edges = None
     if args.auto_sample:
         m, n, edges, modes, r["auto_sampling"] = auto_targets(mesh, part, sampler)
@@ -209,6 +217,8 @@ def run(args):
         matches = matching_vertices(mesh, m, args.pin_angle)
         r["additional_pins"] = int((matches & ~mesh.locked).sum())
         mesh.locked |= matches
+    if progress:
+        progress("Восстановление формы")
     limit = args.max_displacement * scene.length if args.max_displacement else None
     if args.auto_regularization:
         d, lam, limit, tuning, group = choose(mesh, part, sampler, m, n, edges, limit)
@@ -251,6 +261,8 @@ def run(args):
             )
         r["capped_height"] = int((np.abs(d) > radius).sum())
         d = np.clip(d, -radius, radius)
+    if progress:
+        progress("Проверка геометрии")
     limited, r["guard"] = check(d)
     d, r["refit"] = refit(mesh, m, d, limited, length, lam)
     if r["refit"]["changed_vertices"]:
@@ -258,6 +270,8 @@ def run(args):
         d, r["guard"] = check(d)
     positions = mesh.p + d[:, None] * mesh.n
     if args.xyz_steps:
+        if progress:
+            progress("Уточнение положения вершин")
         fit = XYZFit(mesh, m, positions, 0.2)
         fixed, _ = constraints(mesh, faces, fit.base, False, True)
         delta, r["xyz"] = fit.solve(fixed, args.xyz_steps)
@@ -269,6 +283,8 @@ def run(args):
         del fit
     if not np.isfinite(positions).all():
         raise ValueError("Non-finite reconstructed coordinates")
+    if progress:
+        progress("Проверка и сохранение GLB")
     solved = time.perf_counter()
     points = positions.astype("<f4").astype(float)
     if not np.array_equal(points[mesh.locked], mesh.p[mesh.locked].astype("<f4")):
@@ -336,6 +352,8 @@ def run(args):
         folder = Path(temp)
         path = folder / "result.glb"
         r["total_triangles"] = scene.export(path, result, parent)
+        if export_extra:
+            export_extra(folder, scene, mesh, part)
         r["result_sha256"] = digest(path)
         r["result_bytes"] = path.stat().st_size
         r["peak_rss_kib"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss

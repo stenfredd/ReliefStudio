@@ -7,12 +7,12 @@ import secrets
 import shutil
 import signal
 import subprocess
-import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
+from ..runtime import NO_WINDOW, blender_path, python_command
 from .assets import match_map, prepare, read_map
 from .example import example
 from .formats import INPUTS, OUTPUTS, PRINT_OUTPUTS
@@ -22,6 +22,15 @@ EXPORT_PATHS = {"posed." + ext for ext in OUTPUTS + PRINT_OUTPUTS} | {"preview.g
 
 WEB = Path(__file__).with_name("web")
 STATIC = {f.name: f for f in WEB.iterdir() if f.is_file()}
+# ES modules require a JavaScript MIME type. Windows registry associations
+# can override the stdlib defaults for .js and .css.
+WEB_TYPES = {
+    ".js": "text/javascript",
+    ".css": "text/css",
+    ".html": "text/html",
+    ".svg": "image/svg+xml",
+    ".woff2": "font/woff2",
+}
 ERRORS = {
     "No compatible primitives": "Нет пригодных частей с картой нормалей. Проверьте UV, выбранную часть и топологию модели.",
     "Combining scene": "Не удаётся объединить части. Отключите соединение границ или проверьте топологию.",
@@ -87,6 +96,8 @@ class Workspace:
     def __init__(self, root):
         self.root = root
         self.lock = threading.RLock()
+        self.tab_closed = threading.Event()
+        self.follow_tab = False
         self.process = None
         self.exporter = None
         self.meta = None
@@ -105,10 +116,30 @@ class Workspace:
             if not process or process.poll() is not None:
                 continue
             try:
-                os.killpg(process.pid, signal.SIGTERM)
+                if os.name == "nt":
+                    # Stop the Blender subprocess together with its Python worker.
+                    subprocess.run(
+                        [
+                            str(
+                                Path(os.environ["SystemRoot"]) / "System32/taskkill.exe"
+                            ),
+                            "/F",
+                            "/T",
+                            "/PID",
+                            str(process.pid),
+                        ],
+                        creationflags=NO_WINDOW,
+                        check=False,
+                        timeout=5,
+                    )
+                else:
+                    os.killpg(process.pid, signal.SIGTERM)
                 process.wait(timeout=3)
             except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
+                if os.name == "nt":
+                    process.kill()
+                else:
+                    os.killpg(process.pid, signal.SIGKILL)
                 process.wait()
             except ProcessLookupError:
                 pass
@@ -144,11 +175,12 @@ class Workspace:
         return dict(
             self.meta,
             example=self.demo,
+            followTab=self.follow_tab,
             modelName=self.model_name,
             mapName=self.map_name,
             external=self.texture,
             match=self.match,
-            blender=bool(shutil.which("blender")),
+            blender=bool(blender_path()),
         )
 
     def start(self, params):
@@ -171,10 +203,11 @@ class Workspace:
         (folder / "config.json").write_text(json.dumps(config))
         with (folder / "log").open("w") as log:
             return subprocess.Popen(
-                [sys.executable, "-m", "relief.studio." + module, str(folder)],
+                [*python_command("relief.studio." + module), str(folder)],
                 stdout=log,
                 stderr=log,
-                start_new_session=True,
+                start_new_session=os.name != "nt",
+                creationflags=NO_WINDOW,
                 env={**os.environ, "OPENBLAS_NUM_THREADS": "1"},
             )
 
@@ -199,14 +232,16 @@ class Workspace:
             stage = folder / "progress"
             return {
                 "state": "running",
-                "label": stage.read_text() if stage.exists() else "Запуск обработки",
+                "label": stage.read_text(encoding="utf-8")
+                if stage.exists()
+                else "Запуск обработки",
             }
         if process.returncode:
             failure = folder / "failure"
             return {
                 "state": "failed",
                 "error": readable(
-                    failure.read_text()
+                    failure.read_text(encoding="utf-8")
                     if failure.exists()
                     else "Процесс был прерван. Попробуйте уменьшить детализацию."
                 ),
@@ -361,11 +396,15 @@ class Handler(BaseHTTPRequestHandler):
                     413,
                 )
             data = self.rfile.read(length)
+            if key == "tab-closed" and app.follow_tab:
+                app.tab_closed.set()
+                return self.reply({})
             filename = unquote(self.headers.get("X-Filename", ""))[:255]
             with app.lock:
                 return self.reply(app.post(key, data, filename))
         with app.lock:
             if key == "info":
+                app.tab_closed.clear()
                 return self.reply(app.info())
             if key == "status":
                 return self.reply(app.status())
@@ -378,7 +417,9 @@ class Handler(BaseHTTPRequestHandler):
         with stream:
             self.headers_for(
                 os.fstat(stream.fileno()).st_size,
-                mimetypes.guess_type(path)[0] or "application/octet-stream",
+                WEB_TYPES.get(path.suffix)
+                or mimetypes.guess_type(path)[0]
+                or "application/octet-stream",
             )
             shutil.copyfileobj(stream, self.wfile)
 

@@ -1,0 +1,56 @@
+name: Portable builds
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [linux, windows, macos]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 packaging/build.py ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: studio-${{ matrix.target }}
+          path: dist/
+          compression-level: 0
+          retention-days: 7
+
+  smoke:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux
+            runner: ubuntu-24.04
+            python: ReliefStudio/python/bin/python3
+          - target: windows
+            runner: windows-2025
+            python: ReliefStudio/python/python.exe
+          - target: macos
+            runner: macos-15
+            python: Relief Studio.app/Contents/Resources/python/bin/python3
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: studio-${{ matrix.target }}
+          path: dist
+      - name: Extract package and test bundled interpreter and Blender
+        shell: bash
+        run: |
+          cd dist
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            unzip -q '*.zip'
+          else
+            tar -xzf *.tar.gz
+          fi
+          "./${{ matrix.python }}" -I -B -X utf8 ../packaging/smoke.py

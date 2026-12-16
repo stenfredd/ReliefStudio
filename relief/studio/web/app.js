@@ -689,6 +689,11 @@ $('confirmExport').onclick = async () => {
 };
 await action(async () => {
   info = await request('info');
+  if (info.followTab) {
+    window.addEventListener('pagehide', () => {
+      fetch('tab-closed', { method: 'POST', headers: { 'X-Relief': '1' }, keepalive: true });
+    });
+  }
   await showModel();
   if (location.hash === '#pose' && info.rig && stage) panel('pose');
 });

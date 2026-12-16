@@ -25,7 +25,7 @@ if remesh:
     mesh.remesh_voxel_size = float(np.ptp(points, axis=0).max()) / 384
     bm = bmesh.new()
     bm.from_mesh(mesh)
-    (folder / "progress").write_text("Соединение открытых границ")
+    (folder / "progress").write_text("Соединение открытых границ", encoding="utf-8")
     bmesh.ops.remove_doubles(
         bm,
         verts=[v for v in bm.verts if v.is_boundary],
@@ -40,7 +40,7 @@ if remesh:
     mesh.update()
     mesh.use_remesh_preserve_volume = False
     mesh.use_remesh_fix_poles = True
-    (folder / "progress").write_text("Построение воксельной сетки")
+    (folder / "progress").write_text("Построение воксельной сетки", encoding="utf-8")
     if "FINISHED" not in bpy.ops.object.voxel_remesh():
         raise ValueError("Voxel remesh failed")
     mesh = obj.data
@@ -87,7 +87,7 @@ if remesh:
         points, faces = points[used], faces.reshape(-1, 3)
     if not len(faces):
         raise ValueError("Empty volume")
-    (folder / "progress").write_text("Проверка объединённой сетки")
+    (folder / "progress").write_text("Проверка объединённой сетки", encoding="utf-8")
 
 hits = -1
 if check:

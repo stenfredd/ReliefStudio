@@ -10,6 +10,7 @@ import numpy as np
 
 from .. import glb
 from ..mesh import cross_faces, norm, pairing, smooth_normals
+from ..runtime import NO_WINDOW, require_blender
 from .formats import OUTPUTS, PRINT_OUTPUTS, write_model
 from .rig import deform, palette
 
@@ -89,7 +90,7 @@ def print_mesh(parts, height):
 
 def write(folder, config):
     def progress(label):
-        (folder / "progress").write_text(label)
+        (folder / "progress").write_text(label, encoding="utf-8")
 
     kind = config["format"]
     height = config.get("height", 100)
@@ -136,7 +137,7 @@ def write(folder, config):
         )
         subprocess.run(
             [
-                "blender",
+                require_blender(),
                 "-b",
                 "--factory-startup",
                 "--disable-autoexec",
@@ -148,6 +149,7 @@ def write(folder, config):
                 str(folder.resolve()),
             ],
             check=True,
+            creationflags=NO_WINDOW,
         )
         with np.load(folder / "verified.npz") as data:
             if remesh:
@@ -208,5 +210,5 @@ if __name__ == "__main__":
             if isinstance(exc, subprocess.CalledProcessError)
             else str(exc)
         )
-        (folder / "failure").write_text(message[:600])
+        (folder / "failure").write_text(message[:600], encoding="utf-8")
         raise

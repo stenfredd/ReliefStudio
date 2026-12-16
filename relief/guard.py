@@ -125,6 +125,9 @@ def guard(mesh, d, parent, ids, blender, origin=None, edge_limit=None, obstacles
     if edge_limit is not None:
         options["edge_limit"] = edge_limit
     if blender:
+        # This file is also run directly by Blender, outside the package.
+        from .runtime import NO_WINDOW, require_blender
+
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)
             np.savez(
@@ -137,9 +140,10 @@ def guard(mesh, d, parent, ids, blender, origin=None, edge_limit=None, obstacles
                 **options,
             )
             cmd = [
-                "blender",
+                require_blender(),
                 "--background",
                 "--factory-startup",
+                "--disable-autoexec",
                 "--python-exit-code",
                 "1",
                 "--python",
@@ -147,7 +151,14 @@ def guard(mesh, d, parent, ids, blender, origin=None, edge_limit=None, obstacles
                 "--",
                 folder,
             ]
-            proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                check=False,
+                creationflags=NO_WINDOW,
+            )
             if proc.returncode:
                 raise ValueError(proc.stdout + proc.stderr)
             limited = np.load(path / "d.npy")

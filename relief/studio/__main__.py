@@ -3,7 +3,6 @@
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,6 +10,7 @@ import threading
 import webbrowser
 from pathlib import Path
 
+from ..runtime import browser_path, python_command
 from .formats import INPUTS
 from .server import WEB, Workspace, serve
 
@@ -25,11 +25,12 @@ def install():
     if file.exists() and "X-Relief-Studio=true" not in file.read_text():
         raise FileExistsError(file)
     root = WEB.parents[2]
+    command = " ".join(f'"{arg}"' for arg in python_command("relief.studio"))
     file.write_text(f"""[Desktop Entry]
 Type=Application
 Name=Relief Studio
 Comment=Восстановление рельефа 3D-моделей по картам нормалей
-Exec="{sys.executable}" -m relief.studio
+Exec={command}
 Path={root}
 Icon={WEB / "logo.svg"}
 Categories=Graphics;3DGraphics;
@@ -56,6 +57,8 @@ def main():
     parser.add_argument("--port", type=int, default=0)
     args = parser.parse_args()
     if args.install:
+        if sys.platform != "linux":
+            parser.error("Ярлык --install предназначен для Linux.")
         return install()
     with tempfile.TemporaryDirectory(prefix="relief-") as tmp:
         app = Workspace(Path(tmp))
@@ -76,7 +79,7 @@ def main():
             server = threading.Thread(target=http.serve_forever, daemon=True)
             server.start()
             try:
-                browser = shutil.which("chromium") or shutil.which("google-chrome")
+                browser = browser_path()
                 if not args.no_open and browser:
                     # A clean browser profile keeps sessions isolated. Ask where
                     # to save the model instead of silently choosing Downloads.
@@ -99,10 +102,21 @@ def main():
                         ],
                         check=True,
                     )
-                else:
-                    if not args.no_open:
-                        webbrowser.open(url)
+                elif args.no_open:
                     server.join()
+                else:
+                    # Safari and other default browsers do not return a handle
+                    # to the window. Allow a reload to reconnect before exit.
+                    app.follow_tab = True
+                    if not webbrowser.open(url):
+                        parser.error(
+                            "Не удалось запустить браузер. Используйте --no-open."
+                        )
+                    while True:
+                        app.tab_closed.wait()
+                        server.join(timeout=3)
+                        if app.tab_closed.is_set():
+                            break
             except KeyboardInterrupt:
                 pass
             finally:

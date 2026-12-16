@@ -1,13 +1,13 @@
 """Model interchange at the Studio boundary. The solver always receives GLB."""
 
 import base64
-import shutil
 import subprocess
 from pathlib import Path
 
 import pygltflib as gl
 
 from .. import glb
+from ..runtime import NO_WINDOW, require_blender
 
 BLENDER_INPUTS = ("fbx", "ply", "stl")
 BLENDER_OUTPUTS = ("fbx", "ply")
@@ -18,11 +18,7 @@ PRINT_OUTPUTS = ("stl", "3mf")
 
 def convert(source, output):
     """Run only for supported conversions, outside the user's Blender session."""
-    blender = shutil.which("blender")
-    if not blender:
-        raise ValueError(
-            "Для этого формата нужен Blender. Установите его и перезапустите Studio."
-        )
+    blender = require_blender()
     kind = (source if output.suffix == ".glb" else output).suffix[1:].upper()
     try:
         process = subprocess.run(
@@ -41,6 +37,7 @@ def convert(source, output):
             ],
             cwd=output.parent,
             check=False,
+            creationflags=NO_WINDOW,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             timeout=180,

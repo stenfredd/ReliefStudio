@@ -1,8 +1,18 @@
 .venv/
 __pycache__/
+*.py[cod]
 .pytest_cache/
 .ruff_cache/
+
+# Local inputs, results and release artifacts
 runs/
 /models/
-
 /dist/
+
+# Editor settings, local configuration and OS metadata
+/.openidea/
+/.env
+/.env.*
+!/.env.example
+.DS_Store
+Thumbs.db

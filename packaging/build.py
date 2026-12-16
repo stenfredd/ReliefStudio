@@ -151,6 +151,28 @@ def windows_launcher(root, work):
     )
 
 
+def install_docs(root):
+    # Keep relative links usable offline, including those in SOURCES.md.
+    files = [
+        "README.md",
+        "SOURCES.md",
+        "LICENSE",
+        "relief/studio/README.md",
+        "relief/studio/web/logo.svg",
+        "docs/guide.md",
+        "docs/cli.md",
+        "docs/plan.md",
+        "docs/research.md",
+        "docs/relief-studio.jpg",
+        "docs/print-check.jpg",
+    ]
+    for pattern in ("*.csv", "*.json"):
+        files.extend(p.relative_to(ROOT) for p in (ROOT / "benchmarks").rglob(pattern))
+    for name in files:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, root / name)
+
+
 def assemble(target, work):
     mac = target == "macos"
     app = work / ("Relief Studio.app" if mac else "ReliefStudio")
@@ -159,10 +181,7 @@ def assemble(target, work):
     (root / "packaging").mkdir()
     for file in ("wheels.json", "README.md", "windows.c", "build.py", "smoke.py"):
         shutil.copyfile(HERE / file, root / "packaging" / file)
-    (root / "docs").mkdir()
-    shutil.copyfile(ROOT / "docs/relief-studio.jpg", root / "docs/relief-studio.jpg")
-    for name in ("README.md", "SOURCES.md", "LICENSE"):
-        shutil.copyfile(ROOT / name, root / name)
+    install_docs(root)
     shutil.copyfile(HERE / "README.txt", root / "README.txt")
     install_python(target, root)
     install_blender(target, root, work)
